@@ -1,0 +1,52 @@
+{
+  "action": {
+    "bindingId": "ping_host",
+    "title": "Ping host",
+    "icon": "hugeicons:CommandLineIcon",
+    "canExec": true,
+    "arguments": [
+      {
+        "name": "host",
+        "title": "Host",
+        "type": "ascii_identifier",
+        "defaultValue": "example",
+        "choices": [],
+        "description": "",
+        "suggestions": {},
+        "suggestionsBrowserKey": ""
+      },
+      {
+        "name": "count",
+        "title": "Count",
+        "type": "int",
+        "defaultValue": "1",
+        "choices": [],
+        "description": "",
+        "suggestions": {},
+        "suggestionsBrowserKey": ""
+      }
+    ],
+    "popupOnStart": "nothing",
+    "order": 2,
+    "timeout": 3,
+    "datetimeRateLimitExpires": "",
+    "execOnStartup": false,
+    "execOnCron": [],
+    "execOnFileCreatedInDir": [],
+    "execOnFileChangedInDir": [],
+    "execOnCalendarFile": "",
+    "execOnWebhooks": [],
+    "justification": "",
+    "hasRunningInstance": false,
+    "hasQueuedInstance": false,
+    "groups": []
+  },
+  "backToDashboards": [
+    {
+      "title": "Actions",
+      "entityType": "",
+      "entityKey": "",
+      "path": "/"
+    }
+  ]
+}

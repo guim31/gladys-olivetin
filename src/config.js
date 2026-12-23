@@ -1,45 +1,143 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
+// Integration configuration: defaults (they mirror the `default` values of the
+// manifest `config_schema`, see test/manifest.test.js) and normalization, so
+// the rest of the code never deals with strings, blanks or `undefined`.
 //
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// One OliveTin instance: its address, an optional API key (the `apiKey` of a
+// local user of OliveTin), the actions to follow (every action shown on a
+// dashboard by default, or a list of ids) and whether Gladys may run them
+// (no by default).
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+// Refresh intervals offered in the configuration, in seconds.
+export const POLL_INTERVALS = ['30', '60', '120', '300'];
+
+// The port OliveTin listens on by default: added to a bare host typed without one.
+export const DEFAULT_PORT = 1337;
+
+// Actions followed, at most (one device each).
+export const MAX_ACTIONS = 50;
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  url: '',
+  api_key: '',
+  actions: '',
+  allow_run: false,
+  send_output: true,
+  poll_interval: '60',
+  language: 'fr',
+};
+
+// Pages of the web interface and the API root: a URL copied from the browser
+// points at one of them, OliveTin lives at the root (or under a sub-path
+// behind a reverse proxy).
+const INTERFACE_PATH =
+  /\/(api|dashboards?|logs|login|diagnostics|entities|entity|action|actions|executions?)(\/.*)?$/i;
+
+/**
+ * Parse the address typed by the user into a base URL: a bare host or IP
+ * (`192.0.2.10`, port 1337 added), `host:port`, or a URL copied from the
+ * browser (`https://olivetin.example.com/dashboards/Ops`). HTTP by default for
+ * a bare host. A sub-path (reverse proxy) is kept.
+ * @param {unknown} raw
+ * @returns {string|null} `http(s)://host[:port][/path]`, null when unusable
+ */
+export function parseServerUrl(raw) {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const text = raw.trim();
+  if (!text) {
+    return null;
+  }
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  let url;
+  try {
+    url = new URL(hasScheme ? text : `http://${text}`);
+  } catch {
+    return null;
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+    return null;
+  }
+  // Credentials in the address would end up in the logs.
+  if (url.username || url.password) {
+    return null;
+  }
+  if (!hasScheme && !url.port) {
+    url.port = String(DEFAULT_PORT);
+  }
+  const path = url.pathname.replace(INTERFACE_PATH, '').replace(/\/+$/, '');
+  return `${url.origin}${path}`;
+}
+
+/** Host part shown to the user (no scheme). */
+export const hostOf = (url) => url.replace(/^https?:\/\//, '');
+
+// An OliveTin action id (or binding id): what `id:` holds in config.yaml.
+const ACTION_ID = /^[\w.@:/-]{1,128}$/u;
+
+/**
+ * The list typed by the user: action ids separated by commas, spaces or
+ * semicolons (`backup_ok, restart_web`). Anything else is reported, never
+ * guessed.
+ * @returns {{ ids: string[], invalid: string[] }}
+ */
+export function parseActionIds(raw) {
+  const ids = [];
+  const invalid = [];
+  const text = typeof raw === 'string' ? raw : '';
+  for (const part of text.split(/[\s,;]+/)) {
+    if (!part) {
+      continue;
+    }
+    if (ACTION_ID.test(part)) {
+      if (!ids.includes(part)) {
+        ids.push(part);
+      }
+    } else {
+      invalid.push(part.slice(0, 20));
+    }
+  }
+  return { ids: ids.slice(0, MAX_ACTIONS), invalid };
+}
+
+const bool = (value, fallback) => {
+  if (value === true || value === 'true') {
+    return true;
+  }
+  if (value === false || value === 'false') {
+    return false;
+  }
+  return fallback;
 };
 
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * @param {Record<string, unknown>} raw the configuration returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const text = (key) => (typeof source[key] === 'string' ? source[key].trim() : '');
+  const pollInterval = POLL_INTERVALS.includes(String(source.poll_interval))
+    ? String(source.poll_interval)
+    : DEFAULT_CONFIG.poll_interval;
+  const typed = text('url');
+  const actions = parseActionIds(source.actions);
+  // A pasted key often carries a "Bearer " prefix, a trailing space or new line.
+  const key = text('api_key').replace(/^bearer\s+/i, '');
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    // null: nothing typed, or not understood (see hub.connectionStatus).
+    url: typed ? parseServerUrl(typed) : null,
+    urlTyped: Boolean(typed),
+    apiKey: key,
+    // Empty: every action shown on a dashboard of OliveTin.
+    actions: actions.ids,
+    invalidActions: actions.invalid,
+    allowRun: bool(source.allow_run, DEFAULT_CONFIG.allow_run),
+    sendOutput: bool(source.send_output, DEFAULT_CONFIG.send_output),
+    pollIntervalMs: Number(pollInterval) * 1000,
+    language: LANGUAGES.includes(source.language) ? source.language : DEFAULT_CONFIG.language,
   };
 }

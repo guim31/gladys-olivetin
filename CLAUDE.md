@@ -31,16 +31,20 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
-src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+index.js                          SDK wiring only: src/app.js registers the handlers before connect()
+src/app.js                        every SDK handler -> the hub (also used by the tests)
+src/hub.js                        reading timer, states, execution ends -> scene events, runs, offset
+src/devices.js                    one device per followed action: features, names, values
+src/olivetin/client.js            Connect JSON API (fetch), errors by kind, executions, arguments
+src/scenes.js                     scene action handler (manifest `scene_actions`)
+src/widgets.js                    dashboard widget `olivetin` (manifest `widgets`)
+src/texts.js                      ActionFailure, connection, error, status, report texts (4 languages)
+src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization, ids
+src/store.js, src/problems.js     /data/olivetin-state.json; one log line per repeated failure
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (en and fr mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+                                  and helpers/fakeOlivetin.js (checked against test/fixtures/olivetin)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -222,6 +226,74 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
 - Les filtres de scène ne font qu'égalité et appartenance : un seuil reste le travail d'un capteur.
 - **Les clés de widgets, de déclencheurs et d'actions sont figées une fois publiées.**
 - `gladys_version` `>=5.1.0` dès qu'il y a widgets, déclencheurs ou actions de scène.
+
+## OliveTin (propre à ce dépôt)
+
+- **API** : OliveTin 3k, Connect RPC en JSON : `POST <base>/api/<Méthode>`, corps JSON en lowerCamelCase, toujours
+  `POST` (un `GET` répond 405). Lues : `WhoAmI`, `Init` (`rootDashboards`), `GetDashboard {title}` (actions imbriquées
+  dans des `fieldset`, `action.bindingId`), `GetActionBinding {bindingId}` (actions masquées comprises), `GetLogs
+{pageSize: 100}` (exécutions, plus récentes d'abord), `ExecutionStatus {executionTrackingId}` ou `{actionId}`
+  (dernière exécution). Commande : `StartAction {bindingId, arguments}` → `executionTrackingId`. Clé d'API d'un
+  utilisateur local en `Authorization: Bearer`. OliveTin 2k (grpc-gateway, autre API) n'est pas pris en charge.
+- **Pièges vérifiés sur OliveTin 3000.24.3** (image `jamesread/olivetin`) :
+  - L'API **n'applique pas les valeurs par défaut des arguments** : un argument absent donne une exécution refusée
+    « required arg not provided: host » ; un nom inconnu est ignoré. Le client envoie lui-même les défauts
+    (`argumentsFor`) et refuse les noms inconnus avant d'envoyer.
+  - `StartAction` répond **200 même quand le lancement est refusé** (limite de fréquence, de simultanéité, ACL,
+    argument invalide) : l'exécution existe avec `executionStarted: false`, `exitCode: -1337`, la raison dans
+    `output` (`blocked: true` pour limite et ACL). Statut « refused », déclencheur d'échec.
+  - Délai dépassé : `timedOut: true`, `exitCode: -1`. Échec : la sortie commence par `exit status N\n\n`
+    (retirée). En cours : `datetimeFinished` vaut `0001-01-01 00:00:00`.
+  - **Une clé fausse est un invité** : sur un OliveTin ouvert, tout marche en invité (`WhoAmI` le dit :
+    `provider: system`, d'où l'erreur `key_refused`) ; sur un OliveTin à connexion obligatoire, 403
+    `permission_denied` « login is required », comme sans clé.
+  - **Dates sans fuseau**, locales au serveur d'OliveTin, et l'image Docker tourne en UTC sauf `TZ` : lues comme UTC
+    « naïves » (`parseDate`), le décalage est appris d'une exécution qui vient de démarrer (lancée par Gladys, ou
+    nouvelle dans la page depuis une lecture de moins de 6 min), au quart d'heure, gardé dans `/data` ; avant, le
+    fuseau de Gladys. Les durées sont des différences, justes dans tous les cas.
+  - Le tableau de bord par défaut (« Actions ») ne contient que les actions **placées sur aucun autre** tableau de
+    bord : lire tous les `rootDashboards`. Les actions `hidden: true` n'y sont jamais : seulement listées par id.
+  - Une action sans `id:` reçoit un id dérivé de son titre, de sa commande et de ses ACL : il change avec eux
+    (l'appareil Gladys aussi). La doc demande un `id:`. Un id non « simple » est haché dans l'external_id
+    (`platformIdOf`).
+  - Concurrence par défaut 1 : un second lancement pendant qu'une exécution tourne est refusé ; l'exécution en cours
+    reste suivie (`running`), même si une plus récente (refusée) est la « dernière ».
+- **Garde-fous** : lancement **désactivé par défaut** (`allow_run`), seulement les actions suivies, `canExec` revérifié,
+  OliveTin revérifie ses ACL. Aucune commande sur les appareils ; boutons du widget avec `confirm: true`, seulement
+  pour les actions lançables sans valeur à saisir. La sortie (fin, 500 caractères, clé masquée) ne va qu'aux scènes,
+  désactivable (`send_output`) ; jamais dans les logs ni dans `/data`.
+- **Fins d'exécution** : une exécution finie de la page jamais vue (`seen`, 300 ids gardés) d'une action déjà connue,
+  dans l'ordre chronologique ; rien à la première lecture ; une exécution vue en cours et sortie de la page depuis
+  est relue une fois par son id.
+- **Sorties énormes** : OliveTin garde jusqu'à 1 Mo de sortie par exécution et `GetLogs` les renvoie toutes : une page
+  de 100 peut dépasser `MAX_BODY_BYTES` (8 Mo, erreur `too_large`). Repli : page de 10, puis `ExecutionStatus
+{actionId}` par action suivie absente de la page. Un 403 sur `GetActionBinding` (action invisible) ou sur
+  `ExecutionStatus {actionId}` (pas de permission `logs`, distincte de `view`) vaut « absent », pas une panne.
+- Le décalage horaire n'est appris que d'une entrée dont `datetimeIndex` (compteur croissant d'OliveTin) dépasse celui
+  de la page précédente (et seulement après une page non vide) : d'anciennes entrées devenues visibles (ACL changée) ne
+  comptent pas. Après une page trop grosse, la page de 10 est gardée jusqu'à la lecture suivante du catalogue.
+- Messages verts/rouges : tout échec lève `ActionFailure({ en, fr, de, es })` ; l'action de scène renvoie le résultat
+  d'une commande qui a tourné même en échec (`success: false`), et lève pour un lancement refusé.
+
+## Vérifié sur un vrai OliveTin
+
+Le 23/12/2026, contre `jamesread/olivetin` (OliveTin **3000.24.3**) en Docker, un `config.yaml` de test (action qui
+réussit, qui échoue en code 3, qui prend des arguments typés, à choix, qui dure 20 s, qui dépasse son délai, limitée
+en fréquence, masquée, réservée à une ACL) et un second OliveTin à connexion obligatoire (utilisateur avec `exec`,
+utilisateur avec `view` seulement). Réponses enregistrées dans `test/fixtures/olivetin`.
+
+- **Image de l'intégration** lancée avec les contraintes du bac à sable (`--cap-drop ALL --security-opt
+no-new-privileges --read-only --memory 256m --pids-limit 256`, volume `/data`, réseau en pont) : sans Gladys,
+  reconnexion du SDK en backoff, pas de plantage, aucun secret dans les logs.
+- **Intégration complète** dans ce conteneur (faux Gladys du SDK, `TZ=Europe/Paris`) : découverte des 8 actions des
+  deux tableaux de bord, états, « Tester la connexion », « Lancer une action OliveTin » avec attente (réussite,
+  échec code 3 avec sa sortie, arguments complétés par les défauts, argument invalide refusé par OliveTin, argument
+  inconnu ou sans valeur refusé avant envoi, délai dépassé, limite de fréquence, limite de simultanéité), sans attente
+  puis fin vue par le minuteur, déclencheurs réussite / échec dans l'ordre, widget validé et son bouton, redémarrage
+  sans double annonce, action masquée listée par id, id inconnu, lancement désactivé, connexion obligatoire sans clé,
+  avec la clé d'un lanceur, d'un lecteur (refus ACL) et une clé fausse, mauvais port.
+- Non vérifié : une instance Gladys réelle (rendu du widget et de sa confirmation, éditeur de scènes), OliveTin derrière
+  un proxy avec sous-chemin, en HTTPS, les actions d'entités, les files d'attente de groupes d'actions.
 
 ## Store
 

@@ -1,177 +1,660 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "OliveTin",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Follow your OliveTin actions and run them from Gladys scenes, with their result.",
+    "fr": "Suivez vos actions OliveTin et lancez-les depuis vos scènes Gladys, avec leur résultat.",
+    "de": "Verfolge deine OliveTin-Aktionen und starte sie aus Gladys-Szenen, mit ihrem Ergebnis.",
+    "es": "Siga sus acciones de OliveTin y láncelas desde escenas de Gladys, con su resultado."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-olivetin:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-olivetin/main/cover.png",
+  "categories": ["services"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your OliveTin",
+        "fr": "Votre OliveTin",
+        "de": "Dein OliveTin",
+        "es": "Su OliveTin"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Enter the address of OliveTin and click Test the connection to list the actions and their id. Every action of the dashboards is followed, or only the ids listed below. Login required: use the apiKey of a local user. OliveTin runs shell commands: Gladys runs nothing until allowed below.",
+        "fr": "Saisissez l'adresse d'OliveTin, cliquez sur Tester la connexion pour lister les actions et leur id. Sont suivies toutes les actions des tableaux de bord, ou les id listés. Connexion exigée : apiKey d'un utilisateur local. OliveTin exécute des commandes : Gladys ne lance rien sans accord ci-dessous.",
+        "de": "Gib die Adresse von OliveTin ein und klicke auf „Verbindung testen“, um die Aktionen mit ID aufzulisten. Verfolgt werden alle Aktionen der Dashboards oder die aufgeführten IDs. Anmeldung nötig: apiKey eines lokalen Benutzers. OliveTin führt Befehle aus: Gladys startet nichts ohne Erlaubnis unten.",
+        "es": "Introduzca la dirección de OliveTin y pulse Probar la conexión para listar las acciones y su id. Se siguen todas las acciones de los paneles, o los id indicados. Si exige sesión: apiKey de un usuario local. OliveTin ejecuta comandos: Gladys no lanza nada sin su permiso abajo."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-olivetin/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Einrichtungsanleitung",
+            "es": "Guía de instalación"
+          }
+        },
+        {
+          "url": "https://docs.olivetin.app/security/api_keys.html",
+          "label": {
+            "en": "OliveTin API keys",
+            "fr": "Clés d'API OliveTin",
+            "de": "OliveTin-API-Schlüssel",
+            "es": "Claves de API de OliveTin"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "url",
+      "type": "string",
+      "label": {
+        "en": "OliveTin address",
+        "fr": "Adresse d'OliveTin",
+        "de": "OliveTin-Adresse",
+        "es": "Dirección de OliveTin"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "The address you open OliveTin with. Port 1337 is added to a bare IP address.",
+        "fr": "L'adresse avec laquelle vous ouvrez OliveTin. Le port 1337 est ajouté à une adresse IP seule.",
+        "de": "Die Adresse, mit der du OliveTin öffnest. Zu einer reinen IP-Adresse wird Port 1337 ergänzt.",
+        "es": "La dirección con la que abre OliveTin. A una dirección IP sola se le añade el puerto 1337."
+      },
+      "placeholder": {
+        "en": "e.g. http://192.168.1.2:1337",
+        "fr": "ex. http://192.168.1.2:1337",
+        "de": "z. B. http://192.168.1.2:1337",
+        "es": "p. ej. http://192.168.1.2:1337"
+      },
+      "required": false
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "api_key",
+      "type": "secret",
+      "label": {
+        "en": "API key (optional)",
+        "fr": "Clé d'API (facultative)",
+        "de": "API-Schlüssel (optional)",
+        "es": "Clave de API (opcional)"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "The apiKey of a local user of OliveTin (authLocalUsers in config.yaml). Empty: Gladys acts as a guest.",
+        "fr": "L'apiKey d'un utilisateur local d'OliveTin (authLocalUsers dans config.yaml). Vide : Gladys agit en invité.",
+        "de": "Der apiKey eines lokalen OliveTin-Benutzers (authLocalUsers in config.yaml). Leer: Gladys handelt als Gast.",
+        "es": "La apiKey de un usuario local de OliveTin (authLocalUsers en config.yaml). Vacía: Gladys actúa como invitado."
+      },
+      "required": false
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "actions",
+      "type": "string",
+      "label": {
+        "en": "Followed actions (ids)",
+        "fr": "Actions suivies (id)",
+        "de": "Verfolgte Aktionen (IDs)",
+        "es": "Acciones seguidas (id)"
+      },
+      "description": {
+        "en": "Ids of the actions to follow, separated by commas; hidden actions too. Empty: every action shown on a dashboard (50 at most).",
+        "fr": "Id des actions à suivre, séparés par des virgules ; actions masquées comprises. Vide : toutes les actions des tableaux de bord (50 au plus).",
+        "de": "IDs der zu verfolgenden Aktionen, durch Kommas getrennt; auch versteckte Aktionen. Leer: alle Aktionen der Dashboards (höchstens 50).",
+        "es": "Id de las acciones que seguir, separados por comas; también acciones ocultas. Vacío: todas las acciones de los paneles (50 como máximo)."
+      },
+      "placeholder": {
+        "en": "e.g. backup_nas, restart_web",
+        "fr": "ex. backup_nas, restart_web",
+        "de": "z. B. backup_nas, restart_web",
+        "es": "p. ej. backup_nas, restart_web"
+      },
+      "required": false
+    },
+    {
+      "key": "allow_run",
+      "type": "boolean",
+      "label": {
+        "en": "Allow Gladys to run the actions",
+        "fr": "Autoriser Gladys à lancer les actions",
+        "de": "Gladys darf die Aktionen starten",
+        "es": "Permitir que Gladys lance las acciones"
+      },
+      "description": {
+        "en": "Off: Gladys only follows the executions. On: the scene action and the widget buttons can run the followed actions, within the permissions OliveTin gives the user.",
+        "fr": "Désactivé : Gladys suit seulement les exécutions. Activé : l'action de scène et les boutons du widget peuvent lancer les actions suivies, dans la limite des permissions qu'OliveTin donne à l'utilisateur.",
+        "de": "Aus: Gladys verfolgt nur die Ausführungen. An: Die Szenenaktion und die Widget-Schaltflächen können die verfolgten Aktionen starten, im Rahmen der Berechtigungen, die OliveTin dem Benutzer gibt.",
+        "es": "Desactivado: Gladys solo sigue las ejecuciones. Activado: la acción de escena y los botones del widget pueden lanzar las acciones seguidas, dentro de los permisos que OliveTin da al usuario."
+      },
       "required": false,
-      "default": "celsius",
+      "default": false
+    },
+    {
+      "key": "options",
+      "type": "section",
+      "label": {
+        "en": "Options",
+        "fr": "Options",
+        "de": "Optionen",
+        "es": "Opciones"
+      }
+    },
+    {
+      "key": "send_output",
+      "type": "boolean",
+      "label": {
+        "en": "Send the output to the scenes",
+        "fr": "Transmettre la sortie aux scènes",
+        "de": "Ausgabe an die Szenen übergeben",
+        "es": "Transmitir la salida a las escenas"
+      },
+      "description": {
+        "en": "The last 500 characters of the output of an execution, in the triggers and the scene action. Turn off if your commands print secrets.",
+        "fr": "Les 500 derniers caractères de la sortie d'une exécution, dans les déclencheurs et l'action de scène. Désactivez si vos commandes affichent des secrets.",
+        "de": "Die letzten 500 Zeichen der Ausgabe einer Ausführung, in den Auslösern und der Szenenaktion. Schalte es aus, wenn deine Befehle Geheimnisse ausgeben.",
+        "es": "Los últimos 500 caracteres de la salida de una ejecución, en los disparadores y la acción de escena. Desactívelo si sus comandos muestran secretos."
+      },
+      "required": false,
+      "default": true
+    },
+    {
+      "key": "poll_interval",
+      "type": "select",
+      "label": {
+        "en": "Refresh interval",
+        "fr": "Intervalle d'actualisation",
+        "de": "Aktualisierungsintervall",
+        "es": "Intervalo de actualización"
+      },
+      "description": {
+        "en": "How often OliveTin is read; every 5 seconds while an action runs.",
+        "fr": "La fréquence de lecture d'OliveTin ; toutes les 5 secondes pendant qu'une action tourne.",
+        "de": "Wie oft OliveTin gelesen wird; alle 5 Sekunden, solange eine Aktion läuft.",
+        "es": "Con qué frecuencia se lee OliveTin; cada 5 segundos mientras una acción está en curso."
+      },
+      "required": false,
+      "default": "60",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "30",
+          "label": {
+            "en": "30 seconds",
+            "fr": "30 secondes",
+            "de": "30 Sekunden",
+            "es": "30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "1 minute",
+            "fr": "1 minute",
+            "de": "1 Minute",
+            "es": "1 minuto"
+          }
+        },
+        {
+          "value": "120",
+          "label": {
+            "en": "2 minutes",
+            "fr": "2 minutes",
+            "de": "2 Minuten",
+            "es": "2 minutos"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "5 minutes",
+            "fr": "5 minutes",
+            "de": "5 Minuten",
+            "es": "5 minutos"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the names",
+        "fr": "Langue des noms",
+        "de": "Sprache der Namen",
+        "es": "Idioma de los nombres"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Language of the feature names (set when a device is added), of the statuses and of the scene results.",
+        "fr": "Langue des noms des fonctionnalités (fixés à l'ajout d'un appareil), des statuts et des résultats de scène.",
+        "de": "Sprache der Funktionsnamen (beim Hinzufügen eines Geräts festgelegt), der Status und der Szenenergebnisse.",
+        "es": "Idioma de los nombres de las funciones (fijados al añadir un dispositivo), de los estados y de los resultados de escena."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "execution_succeeded",
+      "label": {
+        "en": "An OliveTin action succeeds",
+        "fr": "Une action OliveTin réussit",
+        "de": "Eine OliveTin-Aktion ist erfolgreich",
+        "es": "Una acción de OliveTin termina bien"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "An execution of a followed action ends with exit code 0, whoever started it.",
+        "fr": "Une exécution d'une action suivie se termine avec le code retour 0, quel que soit qui l'a lancée.",
+        "de": "Eine Ausführung einer verfolgten Aktion endet mit Exit-Code 0, egal wer sie gestartet hat.",
+        "es": "Una ejecución de una acción seguida termina con el código de salida 0, sin importar quién la inició."
       },
       "fields": [
         {
           "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "source": "devices",
+          "label": {
+            "en": "Actions (empty: any)",
+            "fr": "Actions (vide : toutes)",
+            "de": "Aktionen (leer: alle)",
+            "es": "Acciones (vacío: todas)"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "action",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Action name",
+            "fr": "Nom de l'action",
+            "de": "Name der Aktion",
+            "es": "Nombre de la acción"
+          }
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "label": {
+            "en": "Status",
+            "fr": "Statut",
+            "de": "Status",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "exit_code",
+          "type": "number",
+          "label": {
+            "en": "Exit code",
+            "fr": "Code retour",
+            "de": "Exit-Code",
+            "es": "Código de salida"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Duration (s)",
+            "fr": "Durée (s)",
+            "de": "Dauer (s)",
+            "es": "Duración (s)"
+          }
+        },
+        {
+          "key": "output",
+          "type": "string",
+          "label": {
+            "en": "Output (end, 500 characters)",
+            "fr": "Sortie (fin, 500 caractères)",
+            "de": "Ausgabe (Ende, 500 Zeichen)",
+            "es": "Salida (final, 500 caracteres)"
+          }
+        },
+        {
+          "key": "user",
+          "type": "string",
+          "label": {
+            "en": "Started by",
+            "fr": "Lancée par",
+            "de": "Gestartet von",
+            "es": "Iniciada por"
+          }
+        }
+      ]
+    },
+    {
+      "key": "execution_failed",
+      "label": {
+        "en": "An OliveTin action fails",
+        "fr": "Une action OliveTin échoue",
+        "de": "Eine OliveTin-Aktion schlägt fehl",
+        "es": "Una acción de OliveTin falla"
+      },
+      "description": {
+        "en": "An execution of a followed action fails (exit code, timeout) or is not started (rate limit, permission, argument).",
+        "fr": "Une exécution d'une action suivie échoue (code retour, délai dépassé) ou n'est pas lancée (limite, permission, argument).",
+        "de": "Eine Ausführung einer verfolgten Aktion schlägt fehl (Exit-Code, Zeitüberschreitung) oder startet nicht (Limit, Berechtigung, Argument).",
+        "es": "Una ejecución de una acción seguida falla (código de salida, tiempo agotado) o no se inicia (límite, permiso, argumento)."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Actions (empty: any)",
+            "fr": "Actions (vide : toutes)",
+            "de": "Aktionen (leer: alle)",
+            "es": "Acciones (vacío: todas)"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "action",
+          "type": "string",
+          "label": {
+            "en": "Action name",
+            "fr": "Nom de l'action",
+            "de": "Name der Aktion",
+            "es": "Nombre de la acción"
+          }
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "label": {
+            "en": "Status",
+            "fr": "Statut",
+            "de": "Status",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "exit_code",
+          "type": "number",
+          "label": {
+            "en": "Exit code",
+            "fr": "Code retour",
+            "de": "Exit-Code",
+            "es": "Código de salida"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Duration (s)",
+            "fr": "Durée (s)",
+            "de": "Dauer (s)",
+            "es": "Duración (s)"
+          }
+        },
+        {
+          "key": "output",
+          "type": "string",
+          "label": {
+            "en": "Output (end, 500 characters)",
+            "fr": "Sortie (fin, 500 caractères)",
+            "de": "Ausgabe (Ende, 500 Zeichen)",
+            "es": "Salida (final, 500 caracteres)"
+          }
+        },
+        {
+          "key": "user",
+          "type": "string",
+          "label": {
+            "en": "Started by",
+            "fr": "Lancée par",
+            "de": "Gestartet von",
+            "es": "Iniciada por"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "run_action",
+      "label": {
+        "en": "Run an OliveTin action",
+        "fr": "Lancer une action OliveTin",
+        "de": "OliveTin-Aktion starten",
+        "es": "Lanzar una acción de OliveTin"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Runs a followed action, with argument values if needed, and can wait for its end (90 s at most).",
+        "fr": "Lance une action suivie, avec des valeurs d'arguments si besoin, et peut attendre sa fin (90 s au plus).",
+        "de": "Startet eine verfolgte Aktion, bei Bedarf mit Argumentwerten, und kann auf ihr Ende warten (höchstens 90 s).",
+        "es": "Lanza una acción seguida, con valores de argumentos si hace falta, y puede esperar a que termine (90 s como máximo)."
+      },
+      "timeout_seconds": 120,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Action",
+            "fr": "Action",
+            "de": "Aktion",
+            "es": "Acción"
+          },
           "required": true
+        },
+        {
+          "key": "arguments",
+          "type": "string",
+          "label": {
+            "en": "Arguments (JSON)",
+            "fr": "Arguments (JSON)",
+            "de": "Argumente (JSON)",
+            "es": "Argumentos (JSON)"
+          },
+          "description": {
+            "en": "Optional. A JSON object of argument values; the defaults of the action fill the rest. Scene values can be inserted.",
+            "fr": "Facultatif. Un objet JSON de valeurs d'arguments ; les valeurs par défaut de l'action complètent le reste. Les valeurs de la scène peuvent y être insérées.",
+            "de": "Optional. Ein JSON-Objekt mit Argumentwerten; die Standardwerte der Aktion ergänzen den Rest. Werte der Szene können eingefügt werden.",
+            "es": "Opcional. Un objeto JSON de valores de argumentos; los valores por defecto de la acción completan el resto. Se pueden insertar valores de la escena."
+          },
+          "placeholder": {
+            "en": "e.g. {\"host\": \"web1\"}",
+            "fr": "ex. {\"host\": \"web1\"}",
+            "de": "z. B. {\"host\": \"web1\"}",
+            "es": "p. ej. {\"host\": \"web1\"}"
+          },
+          "required": false
+        },
+        {
+          "key": "wait",
+          "type": "boolean",
+          "label": {
+            "en": "Wait for the end (90 s at most)",
+            "fr": "Attendre la fin (90 s au plus)",
+            "de": "Auf das Ende warten (höchstens 90 s)",
+            "es": "Esperar al final (90 s como máximo)"
+          },
+          "required": false,
+          "default": false
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "finished",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Finished",
+            "fr": "Terminée",
+            "de": "Beendet",
+            "es": "Terminada"
+          }
+        },
+        {
+          "key": "success",
+          "type": "boolean",
+          "label": {
+            "en": "Succeeded",
+            "fr": "Réussie",
+            "de": "Erfolgreich",
+            "es": "Correcta"
+          }
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "label": {
+            "en": "Status",
+            "fr": "Statut",
+            "de": "Status",
+            "es": "Estado"
+          }
+        },
+        {
+          "key": "exit_code",
+          "type": "number",
+          "label": {
+            "en": "Exit code",
+            "fr": "Code retour",
+            "de": "Exit-Code",
+            "es": "Código de salida"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Duration (s)",
+            "fr": "Durée (s)",
+            "de": "Dauer (s)",
+            "es": "Duración (s)"
+          }
+        },
+        {
+          "key": "output",
+          "type": "string",
+          "label": {
+            "en": "Output (end, 500 characters)",
+            "fr": "Sortie (fin, 500 caractères)",
+            "de": "Ausgabe (Ende, 500 Zeichen)",
+            "es": "Salida (final, 500 caracteres)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "olivetin",
+      "label": {
+        "en": "OliveTin actions",
+        "fr": "Actions OliveTin",
+        "de": "OliveTin-Aktionen",
+        "es": "Acciones de OliveTin"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Last result of the followed actions, with Run buttons (confirmed) when running is allowed.",
+        "fr": "Dernier résultat des actions suivies, avec boutons Lancer (confirmés) si le lancement est permis.",
+        "de": "Letztes Ergebnis der verfolgten Aktionen, mit Starten-Schaltflächen (bestätigt), falls erlaubt.",
+        "es": "Último resultado de las acciones seguidas, con botones Lanzar (confirmados) si se permite lanzar."
+      },
+      "icon": "terminal",
+      "action_timeout_seconds": 60,
+      "settings": [
+        {
+          "key": "actions",
+          "type": "multi_select",
+          "source": "devices",
+          "label": {
+            "en": "Actions (empty: all followed)",
+            "fr": "Actions (vide : toutes les suivies)",
+            "de": "Aktionen (leer: alle verfolgten)",
+            "es": "Acciones (vacío: todas las seguidas)"
+          },
+          "description": {
+            "en": "Empty: every followed action. Only the devices added to Gladys can be chosen.",
+            "fr": "Vide : toutes les actions suivies. Seuls les appareils ajoutés à Gladys peuvent être choisis.",
+            "de": "Leer: alle verfolgten Aktionen. Nur die zu Gladys hinzugefügten Geräte sind wählbar.",
+            "es": "Vacío: todas las acciones seguidas. Solo se pueden elegir los dispositivos añadidos a Gladys."
+          },
+          "required": false
+        },
+        {
+          "key": "hide_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Hide the Run buttons",
+            "fr": "Masquer les boutons Lancer",
+            "de": "Starten-Schaltflächen ausblenden",
+            "es": "Ocultar los botones Lanzar"
+          },
+          "required": false
+        },
+        {
+          "key": "hide_refresh",
+          "type": "boolean",
+          "label": {
+            "en": "Hide the Refresh button",
+            "fr": "Masquer le bouton Actualiser",
+            "de": "Aktualisieren-Schaltfläche ausblenden",
+            "es": "Ocultar el botón Actualizar"
+          },
+          "required": false
+        }
+      ]
     }
   ]
 }

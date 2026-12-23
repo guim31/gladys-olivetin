@@ -1,0 +1,34 @@
+{
+  "logEntry": {
+    "datetimeStarted": "2026-12-23 14:46:21",
+    "actionTitle": "Backup ok",
+    "output": "backup done\n2 files\n",
+    "timedOut": false,
+    "exitCode": 0,
+    "user": "guest",
+    "userClass": "",
+    "actionIcon": "&#128190;",
+    "tags": [],
+    "executionTrackingId": "a17b3e2c-8ebc-4a22-a6f5-ef3dd6230f1a",
+    "datetimeFinished": "2026-12-23 14:46:21",
+    "executionStarted": true,
+    "executionFinished": true,
+    "blocked": false,
+    "datetimeIndex": "0",
+    "canKill": false,
+    "datetimeRateLimitExpires": "",
+    "bindingId": "backup_ok",
+    "queued": false,
+    "queuedForGroup": "",
+    "justification": "",
+    "arguments": []
+  },
+  "backToDashboards": [
+    {
+      "title": "Ops",
+      "entityType": "",
+      "entityKey": "",
+      "path": "/dashboards/Ops"
+    }
+  ]
+}

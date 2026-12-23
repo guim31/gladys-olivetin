@@ -1,0 +1,31 @@
+{
+  "action": {
+    "bindingId": "secret_op",
+    "title": "Secret op",
+    "icon": "hugeicons:CommandLineIcon",
+    "canExec": true,
+    "arguments": [],
+    "popupOnStart": "nothing",
+    "order": 7,
+    "timeout": 3,
+    "datetimeRateLimitExpires": "",
+    "execOnStartup": false,
+    "execOnCron": [],
+    "execOnFileCreatedInDir": [],
+    "execOnFileChangedInDir": [],
+    "execOnCalendarFile": "",
+    "execOnWebhooks": [],
+    "justification": "",
+    "hasRunningInstance": false,
+    "hasQueuedInstance": false,
+    "groups": []
+  },
+  "backToDashboards": [
+    {
+      "title": "Actions",
+      "entityType": "",
+      "entityKey": "",
+      "path": "/"
+    }
+  ]
+}

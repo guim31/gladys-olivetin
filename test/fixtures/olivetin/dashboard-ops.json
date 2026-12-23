@@ -1,0 +1,90 @@
+{
+  "title": "",
+  "dashboard": {
+    "title": "Ops",
+    "contents": [
+      {
+        "title": "Backups",
+        "type": "fieldset",
+        "contents": [
+          {
+            "title": "Actions",
+            "type": "fieldset",
+            "contents": [
+              {
+                "title": "Backup ok",
+                "type": "link",
+                "contents": [],
+                "icon": "&#128193",
+                "cssClass": "",
+                "action": {
+                  "bindingId": "backup_ok",
+                  "title": "Backup ok",
+                  "icon": "&#128190;",
+                  "canExec": true,
+                  "arguments": [],
+                  "popupOnStart": "nothing",
+                  "order": 0,
+                  "timeout": 3,
+                  "datetimeRateLimitExpires": "",
+                  "execOnStartup": false,
+                  "execOnCron": [],
+                  "execOnFileCreatedInDir": [],
+                  "execOnFileChangedInDir": [],
+                  "execOnCalendarFile": "",
+                  "execOnWebhooks": [],
+                  "justification": "",
+                  "hasRunningInstance": false,
+                  "hasQueuedInstance": false,
+                  "groups": []
+                },
+                "entityType": "",
+                "entityKey": ""
+              },
+              {
+                "title": "Slow job",
+                "type": "link",
+                "contents": [],
+                "icon": "&#128193",
+                "cssClass": "",
+                "action": {
+                  "bindingId": "slow_job",
+                  "title": "Slow job",
+                  "icon": "hugeicons:CommandLineIcon",
+                  "canExec": true,
+                  "arguments": [],
+                  "popupOnStart": "nothing",
+                  "order": 4,
+                  "timeout": 60,
+                  "datetimeRateLimitExpires": "",
+                  "execOnStartup": false,
+                  "execOnCron": [],
+                  "execOnFileCreatedInDir": [],
+                  "execOnFileChangedInDir": [],
+                  "execOnCalendarFile": "",
+                  "execOnWebhooks": [],
+                  "justification": "",
+                  "hasRunningInstance": false,
+                  "hasQueuedInstance": false,
+                  "groups": []
+                },
+                "entityType": "",
+                "entityKey": ""
+              }
+            ],
+            "icon": "",
+            "cssClass": "",
+            "action": null,
+            "entityType": "",
+            "entityKey": ""
+          }
+        ],
+        "icon": "&#128193",
+        "cssClass": "",
+        "action": null,
+        "entityType": "",
+        "entityKey": ""
+      }
+    ]
+  }
+}
