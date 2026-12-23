@@ -80,8 +80,9 @@ export const HUB_TIMINGS = {
   waitStepMs: 2_000,
 };
 
-// Executions read per poll (GetLogs page).
+// Executions read per poll (GetLogs page), and when that page is too large.
 export const LOGS_PAGE = 100;
+export const SMALL_LOGS_PAGE = 10;
 // Executions remembered as already announced.
 const MAX_SEEN = 300;
 const MAX_TRANSPORTS_PER_REQUEST = 100;
@@ -133,14 +134,18 @@ export class OliveTinHub {
    * @param {boolean} [options.timers] the reading timer (off in tests)
    * @param {object} [options.timings] HUB_TIMINGS overrides
    * @param {() => number} [options.now]
+   * @param {() => number} [options.clock] for the waits of the scene action
    */
-  constructor({ gladys, store, request, timers = true, timings, now }) {
+  constructor({ gladys, store, request, timers = true, timings, now, clock }) {
     this.gladys = gladys;
     this.store = store;
     this.request = request;
     this.timersEnabled = timers;
     this.timings = { ...HUB_TIMINGS, ...timings };
+    // `now`: the clock of the dates; `clock`: the one of the waits (both
+    // injectable, a test never depends on the time of day).
     this.now = now ?? (() => Date.now());
+    this.clock = clock ?? (() => Date.now());
     // Defaults until start(): a handler reached after a failed start still
     // answers with a readable message.
     this.config = normalizeConfig({});
@@ -158,8 +163,8 @@ export class OliveTinHub {
     this.connection = null;
     this.discovered = null;
     this.saved = this.emptySaved();
-    // Tracking ids of the previous page of logs, and when it was read.
-    this.pageIds = null;
+    // Highest log index of the previous page of logs, and when it was read.
+    this.pageIndex = null;
     this.pageAt = 0;
     this.pollTimer = null;
     this.stopped = false;
@@ -203,6 +208,10 @@ export class OliveTinHub {
   async reconfigure(config) {
     const previous = this.config;
     this.config = config;
+    if (previous.allowRun !== config.allowRun) {
+      // The Run buttons come or go.
+      this.gladys.requestWidgetRefresh(WIDGET_KEY);
+    }
     if (previous.language !== config.language) {
       // New names for the Discovery tab, texts in the new language.
       this.discovered = null;
@@ -223,7 +232,7 @@ export class OliveTinHub {
       this.readAt = 0;
       this.error = null;
       this.user = null;
-      this.pageIds = null;
+      this.pageIndex = null;
       // Another instance: what was learnt about the previous one is worthless.
       if (config.url && this.saved.url && this.saved.url !== config.url) {
         this.saved = this.emptySaved();
@@ -377,17 +386,43 @@ export class OliveTinHub {
       catalog = await this.fetchCatalog(client);
     }
     const followed = catalog ? catalog.actions : [...this.actions.values()];
-    const logs = await client.logs(LOGS_PAGE);
+    // Huge outputs (OliveTin keeps 1 MB per execution) can make a page too
+    // large: a smaller one, then the last execution of each action.
+    let logs = null;
+    let complete = true;
+    for (const size of [LOGS_PAGE, SMALL_LOGS_PAGE]) {
+      try {
+        logs = await client.logs(size);
+        break;
+      } catch (err) {
+        if (err.kind !== ERROR_KINDS.TOO_LARGE) {
+          throw err;
+        }
+        complete = false;
+        this.problems.fail('large', `Page of ${size} executions too large: smaller reads`);
+      }
+    }
+    if (complete) {
+      this.problems.recover('large', 'Pages of executions back to their usual size');
+    }
+    logs ??= [];
     const inPage = new Set(logs.map((execution) => execution.actionId));
     const idsInPage = new Set(logs.map((execution) => execution.trackingId));
     const extra = [];
     for (const action of followed) {
       const saved = this.saved.actions[action.id];
-      if (!saved && !inPage.has(action.id)) {
-        // Never seen: its last execution, beyond the page (or none).
-        const last = await client.lastExecution(action.id);
-        if (last) {
-          extra.push(last);
+      if ((!saved || !complete) && !inPage.has(action.id)) {
+        // Never seen (or a short page): its last execution, beyond the page.
+        try {
+          const last = await client.lastExecution(action.id);
+          if (last) {
+            extra.push(last);
+          }
+        } catch (err) {
+          if (err.kind !== ERROR_KINDS.TOO_LARGE) {
+            throw err;
+          }
+          logger.debug(`Last execution of ${action.id} too large`);
         }
       } else if (saved?.running && !idsInPage.has(saved.running.trackingId)) {
         // Seen running, pushed out of the page since: its end, once.
@@ -522,13 +557,17 @@ export class OliveTinHub {
    */
   learnOffset(logs) {
     let changed = false;
-    if (this.pageIds && this.now() - this.pageAt <= CALIBRATION_WINDOW) {
-      const fresh = logs.find((e) => !this.pageIds.has(e.trackingId) && e.started !== null);
+    // New: a log index above the previous page's (OliveTin's counter grows
+    // with every execution), not an old entry that became visible.
+    const highest = logs.reduce((max, execution) => Math.max(max, execution.index), -1);
+    if (this.pageIndex !== null && this.now() - this.pageAt <= CALIBRATION_WINDOW) {
+      const fresh = logs.find((e) => e.index > this.pageIndex && e.started !== null);
       if (fresh) {
         changed = this.calibrate(fresh.started);
       }
     }
-    this.pageIds = new Set(logs.map((execution) => execution.trackingId));
+    // A lower counter: OliveTin restarted, its new entries are new.
+    this.pageIndex = highest;
     this.pageAt = this.now();
     return changed;
   }
@@ -554,7 +593,8 @@ export class OliveTinHub {
   async announce({ action, execution }) {
     const status = statusOf(execution);
     const key = status === 'success' ? TRIGGERS.SUCCEEDED : TRIGGERS.FAILED;
-    logger.info(`${action.title}: execution ${status}`);
+    // Debug only: an OliveTin cron would write a line every minute.
+    logger.debug(`${action.title}: execution ${status}`);
     const output =
       this.config.sendOutput && this.client
         ? truncateOutput(this.client.redact(execution.output))
@@ -839,10 +879,9 @@ export class OliveTinHub {
         each((language) => ACTION_TEXT.badChoice[language](badChoice.join(', '))),
       );
     }
-    let execution;
+    let trackingId;
     try {
-      const trackingId = await this.client.start(action.id, args);
-      execution = await this.client.execution(trackingId);
+      trackingId = await this.client.start(action.id, args);
     } catch (err) {
       if (err instanceof OliveTinError && err.kind === ERROR_KINDS.NOT_FOUND) {
         throw new ActionFailure(ACTION_TEXT.notFound);
@@ -850,6 +889,30 @@ export class OliveTinHub {
       throw this.commandError(err);
     }
     logger.info(`${action.title}: started from Gladys`);
+    let execution;
+    try {
+      execution = await this.client.execution(trackingId);
+    } catch (err) {
+      // Started: never an error now (the scene could start it twice). Its
+      // end is read later, and reported by the triggers.
+      logger.debug(`Execution of ${action.id} not read after its start: ${err.message}`);
+      execution = {
+        trackingId,
+        actionId: action.id,
+        title: action.title,
+        user: '',
+        started: null,
+        finished: null,
+        executionStarted: true,
+        executionFinished: false,
+        queued: false,
+        blocked: false,
+        timedOut: false,
+        exitCode: -1337,
+        index: -1,
+        output: '',
+      };
+    }
     if (execution.started !== null && this.calibrate(execution.started)) {
       this.store.save(this.saved);
     }

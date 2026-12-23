@@ -42,6 +42,7 @@ export const ERROR_KINDS = Object.freeze({
   NOT_OLIVETIN: 'not_olivetin', // something answers, not the OliveTin API
   REDIRECT: 'redirect', // the address redirects (usually HTTP to HTTPS)
   NOT_FOUND: 'not_found', // the action or the execution does not exist
+  TOO_LARGE: 'too_large', // an answer beyond MAX_BODY_BYTES (huge outputs)
   HTTP: 'http', // any other HTTP error
 });
 
@@ -68,8 +69,10 @@ const TLS_CODES = new Set([
   'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
 
-// The output of an execution is unbounded (a command printing a log file):
-// one page of logs stays far below this (and the 256 MB of the sandbox).
+// OliveTin keeps up to 1 MB of output per execution, and GetLogs returns it
+// for every entry of the page: a page of 100 can exceed this. The hub then
+// reads a smaller page, then one execution per action (see hub.fetchAll).
+// Well below the 256 MB of the sandbox.
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 async function readCapped(response, max) {
@@ -184,6 +187,8 @@ export function normalizeExecution(raw) {
     blocked: raw.blocked === true,
     timedOut: raw.timedOut === true,
     exitCode,
+    // OliveTin's monotonic log counter (a string in JSON): tells a new entry.
+    index: Number.isSafeInteger(Number(raw.datetimeIndex)) ? Number(raw.datetimeIndex) : -1,
     output: cleanOutput(raw.output),
   };
 }
@@ -327,6 +332,10 @@ function connectError(body) {
   };
 }
 
+const isMissing = (err) =>
+  err instanceof OliveTinError &&
+  (err.kind === ERROR_KINDS.NOT_FOUND || err.kind === ERROR_KINDS.FORBIDDEN);
+
 export class OliveTinClient {
   /**
    * @param {object} options
@@ -362,6 +371,9 @@ export class OliveTinClient {
       });
     } catch (err) {
       const code = err.cause?.code ?? err.code;
+      if (code === 'TOO_LARGE') {
+        throw new OliveTinError(ERROR_KINDS.TOO_LARGE, `Answer too large (${method})`);
+      }
       if (TLS_CODES.has(code)) {
         throw new OliveTinError(ERROR_KINDS.TLS, `Certificate refused (${code})`);
       }
@@ -439,33 +451,40 @@ export class OliveTinClient {
     return [...actions.values()];
   }
 
-  /** One action by id, hidden ones included; null when OliveTin has none. */
+  /**
+   * One action by id, hidden ones included; null when OliveTin has none, or
+   * does not let this user see it (403): one action out of reach must not
+   * stop the others.
+   */
   async action(id) {
     try {
       const data = await this.call('GetActionBinding', { bindingId: id });
       return normalizeAction(data.action);
     } catch (err) {
-      if (err instanceof OliveTinError && err.kind === ERROR_KINDS.NOT_FOUND) {
+      if (isMissing(err)) {
         return null;
       }
       throw err;
     }
   }
 
-  /** The last executions, newest first. */
+  /** The last executions, newest first (TOO_LARGE when outputs are huge). */
   async logs(pageSize = 100) {
     const data = await this.call('GetLogs', { pageSize });
     const logs = Array.isArray(data.logs) ? data.logs : [];
     return logs.map(normalizeExecution).filter(Boolean);
   }
 
-  /** The last execution of an action, null when it never ran (or not visible). */
+  /**
+   * The last execution of an action, null when it never ran, or when the user
+   * may not read its logs (403: the `logs` permission is not `view`).
+   */
   async lastExecution(actionId) {
     try {
       const data = await this.call('ExecutionStatus', { actionId });
       return normalizeExecution(data.logEntry);
     } catch (err) {
-      if (err instanceof OliveTinError && err.kind === ERROR_KINDS.NOT_FOUND) {
+      if (isMissing(err)) {
         return null;
       }
       throw err;

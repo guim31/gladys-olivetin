@@ -265,6 +265,12 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
 - **Fins d'exécution** : une exécution finie de la page jamais vue (`seen`, 300 ids gardés) d'une action déjà connue,
   dans l'ordre chronologique ; rien à la première lecture ; une exécution vue en cours et sortie de la page depuis
   est relue une fois par son id.
+- **Sorties énormes** : OliveTin garde jusqu'à 1 Mo de sortie par exécution et `GetLogs` les renvoie toutes : une page
+  de 100 peut dépasser `MAX_BODY_BYTES` (8 Mo, erreur `too_large`). Repli : page de 10, puis `ExecutionStatus
+{actionId}` par action suivie absente de la page. Un 403 sur `GetActionBinding` (action invisible) ou sur
+  `ExecutionStatus {actionId}` (pas de permission `logs`, distincte de `view`) vaut « absent », pas une panne.
+- Le décalage horaire n'est appris que d'une entrée dont `datetimeIndex` (compteur croissant d'OliveTin) dépasse celui
+  de la page précédente : d'anciennes entrées devenues visibles (ACL changée) ne comptent pas.
 - Messages verts/rouges : tout échec lève `ActionFailure({ en, fr, de, es })` ; l'action de scène renvoie le résultat
   d'une commande qui a tourné même en échec (`success: false`), et lève pour un lancement refusé.
 

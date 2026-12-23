@@ -168,6 +168,9 @@ el motivo.
 
 ## Límites
 
+- En cada actualización se leen las últimas 100 ejecuciones de OliveTin: si
+  otras acciones se ejecutan más de 100 veces entre dos, el final de una acción
+  seguida puede escapar a los disparadores.
 - Sin botón de parada: una ejecución solo se detiene desde OliveTin.
 - Las acciones generadas a partir de entidades se siguen si se muestran en un
   panel; 50 acciones como máximo.

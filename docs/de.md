@@ -172,6 +172,9 @@ Limit, OliveTin antwortet nicht) beendet die Szene mit dem Grund.
 
 ## Grenzen
 
+- Bei jeder Aktualisierung werden die letzten 100 Ausführungen von OliveTin
+  gelesen: Laufen andere Aktionen dazwischen mehr als 100-mal, kann den
+  Auslösern das Ende einer verfolgten Aktion entgehen.
 - Keine Stopp-Schaltfläche: Eine Ausführung lässt sich nur in OliveTin stoppen.
 - Aus Entitäten erzeugte Aktionen werden verfolgt, wenn sie auf einem Dashboard
   stehen; höchstens 50 Aktionen.

@@ -158,6 +158,9 @@ stops the scene with the reason.
 
 ## Limits
 
+- The last 100 executions of OliveTin are read at each refresh: if other
+  actions run more than 100 times in between, the end of a followed one may be
+  missed by the triggers.
 - No stop button: an execution can be stopped from OliveTin only.
 - Actions generated from entities are followed when shown on a dashboard;
   50 actions at most.

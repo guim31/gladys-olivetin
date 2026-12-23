@@ -26,6 +26,7 @@ export function registerHandlers(gladys, options = {}) {
     timers: options.timers ?? true,
     timings: options.timings,
     now: options.now,
+    clock: options.clock,
   });
 
   // Resolved once the hub has started; every handler waits for it, so a

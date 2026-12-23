@@ -169,6 +169,9 @@ OliveTin qui ne répond pas) arrête la scène avec la raison.
 
 ## Limites
 
+- Les 100 dernières exécutions d'OliveTin sont lues à chaque actualisation : si
+  d'autres actions tournent plus de 100 fois entre deux, la fin d'une action
+  suivie peut échapper aux déclencheurs.
 - Pas de bouton d'arrêt : une exécution ne s'arrête que depuis OliveTin.
 - Les actions générées par des entités sont suivies si elles sont affichées sur
   un tableau de bord ; 50 actions au plus.

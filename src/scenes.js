@@ -71,17 +71,17 @@ export const SCENE_ACTIONS = {
     const { waitMs, waitStepMs: stepMs } = hub.timings;
     // Counted from the start of the action: the run and its read are on the
     // same budget as the wait (the core cuts the action at its timeout).
-    const deadline = Date.now() + waitMs;
+    const deadline = hub.clock() + waitMs;
     const action = await hub.actionOf(fields.device);
     const values = argumentValuesOf(fields.arguments);
-    if (Date.now() >= deadline) {
+    if (hub.clock() >= deadline) {
       // OliveTin was too slow to answer: better not run than run twice
       // (the core would report a timeout, and the scene could be run again).
       throw new ActionFailure(ACTION_TEXT.timeout);
     }
     let execution = await hub.run(action, values);
     if (fields.wait === true || fields.wait === 'true') {
-      while (isActive(execution) && Date.now() + stepMs <= deadline) {
+      while (isActive(execution) && hub.clock() + stepMs <= deadline) {
         await sleep(stepMs);
         try {
           execution = await hub.execution(execution.trackingId);

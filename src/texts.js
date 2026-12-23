@@ -98,6 +98,12 @@ export const ERROR_TEXT = {
     de: 'diese Aktion existiert in OliveTin nicht mehr',
     es: 'esta acción ya no existe en OliveTin',
   },
+  [ERROR_KINDS.TOO_LARGE]: {
+    en: 'OliveTin answers are too large (huge outputs), see the logs',
+    fr: "réponses d'OliveTin trop volumineuses (sorties énormes), voir les logs",
+    de: 'Antworten von OliveTin zu groß (riesige Ausgaben), sieh in den Protokollen nach',
+    es: 'respuestas de OliveTin demasiado grandes (salidas enormes), consulte los registros',
+  },
   [ERROR_KINDS.HTTP]: {
     en: 'unexpected answer, see the logs',
     fr: 'réponse inattendue, voir les logs',
@@ -131,7 +137,7 @@ export const REPORT_TEXT = {
     none: 'No action visible on the dashboards for this user.',
     followed: 'followed',
     noExec: 'not allowed to run (ACL)',
-    missing: (ids) => `Listed but not found: ${ids}`,
+    missing: (ids) => `Listed but not found or not visible: ${ids}`,
     invalid: (parts) => `Not understood in the list: ${parts}`,
     runOff: 'Running from Gladys is off: tick "Allow Gladys to run the actions" to use it.',
   },
@@ -142,7 +148,7 @@ export const REPORT_TEXT = {
     none: 'Aucune action visible sur les tableaux de bord pour cet utilisateur.',
     followed: 'suivie',
     noExec: "pas le droit de l'exécuter (ACL)",
-    missing: (ids) => `Listées mais introuvables : ${ids}`,
+    missing: (ids) => `Listées mais introuvables ou invisibles : ${ids}`,
     invalid: (parts) => `Incompris dans la liste : ${parts}`,
     runOff:
       "Le lancement depuis Gladys est désactivé : cochez « Autoriser Gladys à lancer les actions » pour l'utiliser.",
@@ -154,7 +160,7 @@ export const REPORT_TEXT = {
     none: 'Für diesen Benutzer ist keine Aktion auf den Dashboards sichtbar.',
     followed: 'verfolgt',
     noExec: 'darf nicht ausgeführt werden (ACL)',
-    missing: (ids) => `Aufgeführt, aber nicht gefunden: ${ids}`,
+    missing: (ids) => `Aufgeführt, aber nicht gefunden oder nicht sichtbar: ${ids}`,
     invalid: (parts) => `In der Liste nicht verstanden: ${parts}`,
     runOff:
       'Das Starten aus Gladys ist aus: Aktiviere „Gladys darf die Aktionen starten“, um es zu nutzen.',
@@ -166,7 +172,7 @@ export const REPORT_TEXT = {
     none: 'Ninguna acción visible en los paneles para este usuario.',
     followed: 'seguida',
     noExec: 'sin permiso para ejecutarla (ACL)',
-    missing: (ids) => `En la lista pero no encontradas: ${ids}`,
+    missing: (ids) => `En la lista pero no encontradas o no visibles: ${ids}`,
     invalid: (parts) => `No entendido en la lista: ${parts}`,
     runOff:
       'El lanzamiento desde Gladys está desactivado: marque «Permitir que Gladys lance las acciones» para usarlo.',

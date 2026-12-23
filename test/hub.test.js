@@ -93,7 +93,7 @@ test('a list of ids follows those actions only, hidden ones too, and reports the
   const en = typeof report === 'string' ? report : report.en;
   assert.match(en, /^Connected \(192\.0\.2\.10:1337\) as guest/);
   assert.match(en, /backup_ok: Backup ok/);
-  assert.match(en, /Listed but not found: nope/);
+  assert.match(en, /Listed but not found or not visible: nope/);
   assert.match(en, /Not understood in the list: \$\$/);
 });
 
@@ -353,4 +353,90 @@ test('an execution still running while a newer run was refused (concurrency)', a
   assert.equal(world.fake.lastState(ids.feature('running')), 1);
   assert.equal(world.fake.lastState(ids.feature('status')), 'Running');
   assert.equal(world.hub.busy(), true);
+});
+
+test('pages of logs too large (huge outputs): smaller reads, nothing missed', async (t) => {
+  const olivetin = sampleOliveTin();
+  olivetin.maxPage = 5;
+  const world = await createWorld({ olivetin });
+  t.after(() => world.app.stop());
+  assert.equal(world.fake.connectionStatus.connected, true);
+  await createDevices(world);
+  assert.equal(world.fake.lastState(idsOf(world, 'always_fails').feature('exit_code')), '3');
+  for (let i = 0; i < 12; i += 1) {
+    olivetin.addExecution('ping_host');
+  }
+  olivetin.addExecution('backup_ok', { exitCode: 4 });
+  await world.hub.pollNow();
+  assert.equal(events(world, TRIGGERS.FAILED).length, 1, 'the end of backup_ok, out of the page');
+  olivetin.maxPage = 0;
+  await world.hub.pollNow();
+  assert.equal(world.fake.connectionStatus.connected, true, 'one execution per action then');
+});
+
+test('an action out of reach of the user does not stop the others', async (t) => {
+  const olivetin = sampleOliveTin();
+  olivetin.invisible.add('secret_op');
+  const listed = await createWorld({
+    olivetin,
+    config: { ...CONFIG, actions: 'backup_ok, secret_op' },
+  });
+  t.after(() => listed.app.stop());
+  assert.equal(listed.fake.connectionStatus.connected, true);
+  assert.deepEqual(
+    listed.fake.discoveredDevices.map((device) => device.name),
+    ['Backup ok'],
+  );
+  assert.deepEqual(listed.hub.missing, ['secret_op']);
+
+  const noLogs = sampleOliveTin();
+  noLogs.noLogs.add('ping_host');
+  const world = await createWorld({ olivetin: noLogs });
+  t.after(() => world.app.stop());
+  assert.equal(world.fake.connectionStatus.connected, true);
+  assert.equal(world.fake.discoveredDevices.length, 4);
+});
+
+test('a run started but not read back is not an error (it would be started twice)', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  world.olivetin.outcomes.set('backup_ok', { running: true });
+  world.olivetin.failExecutionReads = 1;
+  const ack = await world.fake.sceneAction('run_action', {
+    device: idsOf(world, 'backup_ok').device,
+  });
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  assert.equal(ack.data.outputs.finished, false);
+});
+
+test('an execution ending writes nothing at the info level (an OliveTin cron)', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const lines = await captureLogs(t, 'info', async () => {
+    world.olivetin.addExecution('backup_ok');
+    await world.hub.pollNow();
+  });
+  assert.equal(events(world, TRIGGERS.SUCCEEDED).length, 1);
+  assert.deepEqual(lines, []);
+});
+
+test('old executions that become visible do not teach a wrong zone', async (t) => {
+  const olivetin = sampleOliveTin();
+  olivetin.noLogs.add('backup_ok');
+  const world = await createWorld({ olivetin, config: { ...CONFIG, actions: 'always_fails' } });
+  t.after(() => world.app.stop());
+  // The logs of backup_ok (two hours old) become readable: not new executions.
+  olivetin.noLogs.clear();
+  world.clock.advance(2 * 3600_000);
+  await world.hub.pollNow();
+  assert.equal(world.hub.saved.offsetMs, null);
+});
+
+test('allowing or forbidding runs refreshes the widget at once', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  const before = world.fake.widgetRefreshes.length;
+  await world.fake.configUpdated({ ...CONFIG, allow_run: false });
+  assert.equal(world.hub.config.allowRun, false);
+  assert.ok(world.fake.widgetRefreshes.length > before);
 });

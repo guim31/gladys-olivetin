@@ -47,6 +47,14 @@ export class FakeOliveTin {
     this.offsetMs = 0;
     // What the next run of an action does: { exitCode, output, durationMs, running }.
     this.outcomes = new Map();
+    // Permissions of the user (403 permission_denied, as OliveTin answers):
+    // actions it may not see, actions whose logs it may not read.
+    this.invisible = new Set();
+    this.noLogs = new Set();
+    // GetLogs pages larger than this answer more than the client accepts.
+    this.maxPage = Infinity;
+    // The next reads of one execution by tracking id fail (timeout).
+    this.failExecutionReads = 0;
     this.request = this.request.bind(this);
   }
 
@@ -110,7 +118,7 @@ export class FakeOliveTin {
       executionStarted: execution.executionStarted,
       executionFinished: execution.executionFinished,
       blocked: execution.blocked,
-      datetimeIndex: '0',
+      datetimeIndex: String(this.executions.indexOf(execution)),
       canKill: !execution.executionFinished,
       datetimeRateLimitExpires: '',
       bindingId: execution.actionId,
@@ -229,6 +237,7 @@ export class FakeOliveTin {
       return connectError(403, 'permission_denied', 'login is required');
     }
     const input = body ? JSON.parse(body) : {};
+    const denied = () => connectError(403, 'permission_denied', 'permission denied');
     switch (match[1]) {
       case 'WhoAmI':
         return json(200, {
@@ -267,6 +276,9 @@ export class FakeOliveTin {
         });
       }
       case 'GetActionBinding': {
+        if (this.invisible.has(input.bindingId)) {
+          return denied();
+        }
         const action = this.action(input.bindingId);
         return action
           ? json(200, { action: this.actionJson(action, user), backToDashboards: [] })
@@ -274,7 +286,14 @@ export class FakeOliveTin {
       }
       case 'GetLogs': {
         const size = input.pageSize || 10;
-        const logs = [...this.executions].reverse().slice(0, size);
+        if (size > this.maxPage) {
+          // What readCapped throws for an answer beyond MAX_BODY_BYTES.
+          throw Object.assign(new Error('Response too large'), { code: 'TOO_LARGE' });
+        }
+        const logs = [...this.executions]
+          .filter((execution) => !this.noLogs.has(execution.actionId))
+          .reverse()
+          .slice(0, size);
         return json(200, {
           logs: logs.map((execution) => this.entry(execution)),
           countRemaining: String(Math.max(0, this.executions.length - size)),
@@ -284,6 +303,15 @@ export class FakeOliveTin {
         });
       }
       case 'ExecutionStatus': {
+        if (input.actionId && this.noLogs.has(input.actionId)) {
+          return denied();
+        }
+        if (input.executionTrackingId && this.failExecutionReads > 0) {
+          this.failExecutionReads -= 1;
+          throw Object.assign(new Error('The operation was aborted due to timeout'), {
+            name: 'TimeoutError',
+          });
+        }
         const execution = input.executionTrackingId
           ? this.executions.find((e) => e.trackingId === input.executionTrackingId)
           : this.last(input.actionId);
