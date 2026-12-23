@@ -30,6 +30,23 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration keeps and sends:
+
+- The configuration (OliveTin address, optional API key of a local user) is
+  stored by Gladys; the key is sent only to that address, as an
+  `Authorization: Bearer` header, never written to the logs. Redirects are not
+  followed, so the key never leaves for another address.
+- `/data/olivetin-state.json`: the tracking ids, statuses, exit codes and
+  dates of the last executions of the followed actions. Never their output nor
+  their arguments.
+- The end of the output of an execution (500 characters) goes to the Gladys
+  scenes only, and can be turned off (`send_output`); the API key is masked in
+  it. Neither the output nor the arguments of a run are logged.
+- Network: only the OliveTin address of the configuration, on the local
+  network. Running actions is off until the user allows it, and OliveTin
+  checks its own permissions on every run.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+OliveTin and the commands it runs (see the
+[OliveTin security policy](https://github.com/OliveTin/OliveTin/security/policy)).

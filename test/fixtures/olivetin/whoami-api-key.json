@@ -1,0 +1,7 @@
+{
+  "authenticatedUser": "gladys",
+  "usergroup": "automation",
+  "provider": "local",
+  "acls": ["automation"],
+  "sessionFingerprint": ""
+}

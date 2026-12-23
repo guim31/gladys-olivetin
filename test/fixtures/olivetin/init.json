@@ -1,0 +1,46 @@
+{
+  "showFooter": true,
+  "showNavigation": true,
+  "showNewVersions": true,
+  "availableVersion": "none",
+  "currentVersion": "3000.24.3",
+  "pageTitle": "OliveTin",
+  "sectionNavigationStyle": "sidebar",
+  "defaultIconForBack": "&laquo;",
+  "enableCustomJs": false,
+  "authLoginUrl": "",
+  "authLocalLogin": false,
+  "styleMods": [],
+  "oAuth2Providers": [],
+  "additionalLinks": [],
+  "rootDashboards": ["Actions", "Ops"],
+  "authenticatedUser": "guest",
+  "authenticatedUserProvider": "system",
+  "effectivePolicy": {
+    "showDiagnostics": true,
+    "showLogList": true,
+    "showVersionNumber": true
+  },
+  "bannerMessage": "",
+  "bannerCss": "",
+  "showDiagnostics": true,
+  "showLogList": true,
+  "loginRequired": false,
+  "availableThemes": [],
+  "showNavigateOnStartIcons": true,
+  "configIssueCount": 2,
+  "rootDashboardEntries": [
+    {
+      "title": "Actions",
+      "category": ""
+    },
+    {
+      "title": "Ops",
+      "category": ""
+    }
+  ],
+  "searchHints": null,
+  "features": {
+    "headerSearch": false
+  }
+}
