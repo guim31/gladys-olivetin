@@ -270,7 +270,8 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
 {actionId}` par action suivie absente de la page. Un 403 sur `GetActionBinding` (action invisible) ou sur
   `ExecutionStatus {actionId}` (pas de permission `logs`, distincte de `view`) vaut « absent », pas une panne.
 - Le décalage horaire n'est appris que d'une entrée dont `datetimeIndex` (compteur croissant d'OliveTin) dépasse celui
-  de la page précédente : d'anciennes entrées devenues visibles (ACL changée) ne comptent pas.
+  de la page précédente (et seulement après une page non vide) : d'anciennes entrées devenues visibles (ACL changée) ne
+  comptent pas. Après une page trop grosse, la page de 10 est gardée jusqu'à la lecture suivante du catalogue.
 - Messages verts/rouges : tout échec lève `ActionFailure({ en, fr, de, es })` ; l'action de scène renvoie le résultat
   d'une commande qui a tourné même en échec (`success: false`), et lève pour un lancement refusé.
 

@@ -166,6 +166,8 @@ export class OliveTinHub {
     // Highest log index of the previous page of logs, and when it was read.
     this.pageIndex = null;
     this.pageAt = 0;
+    // The page of 100 executions was too large (huge outputs).
+    this.largeLogs = false;
     this.pollTimer = null;
     this.stopped = false;
     this.problems = new ProblemLog(logger);
@@ -390,7 +392,10 @@ export class OliveTinHub {
     // large: a smaller one, then the last execution of each action.
     let logs = null;
     let complete = true;
-    for (const size of [LOGS_PAGE, SMALL_LOGS_PAGE]) {
+    // Once too large, the small page is kept until the next catalog read:
+    // no 8 MB downloaded again every 5 s while an action runs.
+    const sizes = this.largeLogs && !catalog ? [SMALL_LOGS_PAGE] : [LOGS_PAGE, SMALL_LOGS_PAGE];
+    for (const size of sizes) {
       try {
         logs = await client.logs(size);
         break;
@@ -399,18 +404,32 @@ export class OliveTinHub {
           throw err;
         }
         complete = false;
-        this.problems.fail('large', `Page of ${size} executions too large: smaller reads`);
       }
     }
-    if (complete) {
+    if (sizes.length === 1 || !complete) {
+      complete = false;
+      this.largeLogs = true;
+      // One constant message: one line while it lasts.
+      this.problems.fail('large', 'Pages of executions too large (huge outputs): smaller reads');
+    } else {
+      this.largeLogs = false;
       this.problems.recover('large', 'Pages of executions back to their usual size');
     }
+    const pageRead = logs !== null;
     logs ??= [];
     const inPage = new Set(logs.map((execution) => execution.actionId));
     const idsInPage = new Set(logs.map((execution) => execution.trackingId));
     const extra = [];
     for (const action of followed) {
       const saved = this.saved.actions[action.id];
+      if (saved?.running && !idsInPage.has(saved.running.trackingId)) {
+        // Seen running, pushed out of the page since: its end, once.
+        try {
+          extra.push(await client.execution(saved.running.trackingId));
+        } catch (err) {
+          logger.debug(`Execution of ${action.id} unreadable: ${err.message}`);
+        }
+      }
       if ((!saved || !complete) && !inPage.has(action.id)) {
         // Never seen (or a short page): its last execution, beyond the page.
         try {
@@ -424,19 +443,12 @@ export class OliveTinHub {
           }
           logger.debug(`Last execution of ${action.id} too large`);
         }
-      } else if (saved?.running && !idsInPage.has(saved.running.trackingId)) {
-        // Seen running, pushed out of the page since: its end, once.
-        try {
-          extra.push(await client.execution(saved.running.trackingId));
-        } catch (err) {
-          logger.debug(`Execution of ${action.id} unreadable: ${err.message}`);
-        }
       }
     }
-    return { catalog, logs, extra };
+    return { catalog, logs, extra, pageRead };
   }
 
-  async applySuccess({ catalog, logs, extra }) {
+  async applySuccess({ catalog, logs, extra, pageRead = true }) {
     let widgetChanged = this.error !== null || this.readAt === 0;
     if (this.error) {
       logger.info('OliveTin answers again');
@@ -465,7 +477,8 @@ export class OliveTinHub {
       followed = [...this.actions.values()];
     }
 
-    let dirty = this.learnOffset(logs);
+    // No page read (too large): nothing to learn, the previous one stays.
+    let dirty = pageRead && this.learnOffset(logs);
     // Actions whose new executions are announced: known before this read.
     const announced = new Map();
     const seen = new Set(this.saved.seen);
@@ -560,7 +573,11 @@ export class OliveTinHub {
     // New: a log index above the previous page's (OliveTin's counter grows
     // with every execution), not an old entry that became visible.
     const highest = logs.reduce((max, execution) => Math.max(max, execution.index), -1);
-    if (this.pageIndex !== null && this.now() - this.pageAt <= CALIBRATION_WINDOW) {
+    if (
+      this.pageIndex !== null &&
+      this.pageIndex >= 0 &&
+      this.now() - this.pageAt <= CALIBRATION_WINDOW
+    ) {
       const fresh = logs.find((e) => e.index > this.pageIndex && e.started !== null);
       if (fresh) {
         changed = this.calibrate(fresh.started);

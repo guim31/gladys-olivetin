@@ -425,11 +425,50 @@ test('old executions that become visible do not teach a wrong zone', async (t) =
   olivetin.noLogs.add('backup_ok');
   const world = await createWorld({ olivetin, config: { ...CONFIG, actions: 'always_fails' } });
   t.after(() => world.app.stop());
-  // The logs of backup_ok (two hours old) become readable: not new executions.
-  olivetin.noLogs.clear();
   world.clock.advance(2 * 3600_000);
   await world.hub.pollNow();
+  // The logs of backup_ok (two hours old) become readable, a minute later:
+  // within the window, but not new executions.
+  olivetin.noLogs.clear();
+  world.clock.advance(60_000);
+  await world.hub.pollNow();
   assert.equal(world.hub.saved.offsetMs, null);
+});
+
+test('no page of logs at all (too large, or none visible) teaches nothing either', async (t) => {
+  const olivetin = sampleOliveTin();
+  olivetin.maxPage = 0;
+  const world = await createWorld({ olivetin });
+  t.after(() => world.app.stop());
+  world.clock.advance(2 * 3600_000);
+  await world.hub.pollNow();
+  olivetin.maxPage = Infinity;
+  world.clock.advance(11 * 60_000);
+  await world.hub.pollNow({ catalog: true });
+  world.clock.advance(60_000);
+  await world.hub.pollNow();
+  assert.equal(world.hub.saved.offsetMs, null);
+});
+
+test('pages too large write one warning while it lasts, and read small pages only', async (t) => {
+  const olivetin = sampleOliveTin();
+  olivetin.maxPage = 0;
+  const world = await createWorld({ olivetin });
+  t.after(() => world.app.stop());
+  const lines = await captureLogs(t, 'info', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await world.hub.pollNow();
+    }
+  });
+  assert.equal(lines.filter((line) => /too large/.test(line)).length, 0, 'already reported');
+  const sizes = olivetin.requests
+    .slice(-6)
+    .filter((r) => r.url.endsWith('/api/GetLogs'))
+    .map((r) => JSON.parse(r.body).pageSize);
+  assert.ok(
+    sizes.every((size) => size === 10),
+    sizes.join(),
+  );
 });
 
 test('allowing or forbidding runs refreshes the widget at once', async (t) => {
